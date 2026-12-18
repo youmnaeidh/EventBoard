@@ -29,6 +29,37 @@ const SORTS = [
 ] as const;
 const PAGE = 12;
 
+// The hosted API can fall back to keywords or return matches from an older
+// search service. A shared format such as "workshop" isn't evidence of a subject.
+const workshopSubjects = [
+  ["فخار", "خزف", "طين", "سيراميك", "فخاري", "خزفي"],
+  ["خط", "خطاط", "ثلث", "نسخ", "حبر", "زخرفه"],
+  ["رسم", "الوان", "مائيه", "لوحه", "تلوين", "فرشاه"],
+  ["تصوير", "كاميرا", "فوتوغرافي", "مصور", "عدسه"],
+  ["زراعه", "نباتات", "حديقه", "اصيص", "نبات"]
+];
+
+function words(text: string) {
+  return text.normalize("NFKC").replace(/[\u064B-\u065F\u0670ـ]/gu, "")
+    .replace(/[أإآ]/gu, "ا").replace(/ة/gu, "ه")
+    .split(/[^\p{L}\p{N}]+/u).map(word => word === "الوان" ? word : word.replace(/^(?:وال|ال)/u, ""));
+}
+
+function workshopResults(query: string, results: SearchResponse["results"]) {
+  const terms = words(query);
+  if (!terms.some(t => ["ورشه", "ورش", "ورشات", "دوره", "كورس"].includes(t))) return results;
+  const topics = workshopSubjects.filter(group => group.some(word => terms.includes(word)));
+  return results.filter(({ event }) => {
+    if (!topics.length) return true;
+    const text = [event.title, event.summary, event.description, event.eventType, ...(event.highlights ?? [])];
+    const tokens = new Set(words(text.join(" ")));
+    return topics.some(group => group.some(word => tokens.has(word)));
+  }).map(result => ({
+    ...result,
+    reasons: result.reasons.map(reason => reason.startsWith("تطابق مع «") ? "تطابق مع كلمات البحث" : reason)
+  }));
+}
+
 export default function Events() {
   const [sp, setSp] = useSearchParams();
   const loc = useUserLocation();
@@ -75,7 +106,7 @@ export default function Events() {
 
   const active = q ? search : browse;
   const items: { event: EventItem; reasons?: string[] }[] = useMemo(() => {
-    if (q) return (search.data?.results ?? []).map((r) => ({ event: r.event, reasons: r.reasons }));
+    if (q) return workshopResults(q, search.data?.results ?? []).map((r) => ({ event: r.event, reasons: r.reasons }));
     return (browse.data?.events ?? []).map((event) => ({ event }));
   }, [q, search.data, browse.data]);
 

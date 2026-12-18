@@ -86,6 +86,7 @@ test("cross-origin registration, favourites, booking, ticket and cancellation", 
   await expect(page.locator(".avatar-btn")).toBeVisible();
   const token = await page.evaluate(k => sessionStorage.getItem(k), tokenKey);
   expect(token).toBeTruthy();
+  await expect(page).not.toHaveURL(/#\/register/);
   const result = await page.request.get(`${apiOrigin}/api/events?booking=true&limit=100`, {
     headers: { authorization: `Bearer ${token}` }
   });
@@ -94,6 +95,7 @@ test("cross-origin registration, favourites, booking, ticket and cancellation", 
   const event = events.find(e => e.status === "upcoming" && (e.seatsLeft ?? 0) >= 2);
   expect(event, "the seeded catalogue must contain a bookable event").toBeTruthy();
   await page.goto(`#/events/${event!.slug}`);
+  await expect(page.locator("h1.detail-title")).toBeVisible({ timeout: 20_000 });
   const fav = page.locator(".detail-actions .fav-labeled").first();
   await expect(fav).toHaveAttribute("aria-pressed", "false");
   const savedFavorite = page.waitForResponse(r => r.url().endsWith("/favorite") && r.request().method() === "PUT");
@@ -154,4 +156,13 @@ test("@mobile Pages layout fits narrow screens and preserves navigation", async 
   await page.getByRole("button", { name: "القائمة" }).click();
   await page.getByRole("navigation", { name: "التنقل", exact: true }).getByRole("link", { name: "الفعاليات", exact: true }).click();
   await expect(page).toHaveURL(/#\/events$/);
+});
+
+test("workshop search separates unrelated alternatives from subject matches", async ({ page }) => {
+  await page.goto("#/events?q=" + encodeURIComponent("ورشة فخار"));
+  await expect(page.getByRole("heading", { name: "نتائج البحث" })).toBeVisible();
+  await expect(page.locator(".events-page .rows article, .events-page .empty").first()).toBeVisible({ timeout: 20_000 });
+  for (const title of ["ورشة الزراعة المنزلية", "ورشة الخط العربي للمبتدئين", "ورشة التصوير بالجوال"]) {
+    await expect(page.getByRole("heading", { name: title, exact: true })).toHaveCount(0);
+  }
 });

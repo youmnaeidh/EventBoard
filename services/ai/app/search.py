@@ -227,11 +227,28 @@ class SearchEngine:
         results.sort(key=lambda r: r[0], reverse=True)
         return intent, relaxed, relaxed_stage, results[:limit]
 
+    @staticmethod
+    def _workshop_subject(intent: Intent) -> set[str]:
+        """A format match alone cannot answer a search for a specific workshop."""
+        if "ورشة" not in intent.concepts:
+            return set()
+        subjects = set(intent.topic_tokens).difference(lx.CONCEPTS.synonyms["ورشة"])
+        for concept in lx.CONCEPTS.concepts_for(list(subjects)):
+            subjects.update(lx.CONCEPTS.synonyms[concept])
+        return subjects
+
     def _candidates(self, intent, relevance, has_topic, window, stage) -> list[int]:
+        subject = self._workshop_subject(intent)
         out: list[int] = []
         for i, event in enumerate(self.events):
             if has_topic and relevance[i] < 0.18:
                 continue
+            if subject:
+                terms = self.index.doc_tokens[i]
+                if subject.isdisjoint(terms):
+                    continue
+                if event.category != "ورش" and not any(t in terms for t in lx.CONCEPTS.synonyms["ورشة"]):
+                    continue
             if stage in ("strict", "no_time"):
                 if intent.free and event.price > 0:
                     continue
@@ -249,7 +266,7 @@ class SearchEngine:
         if has_topic and rel >= 0.18:
             matched = [t for t in intent.topic_tokens if t in self.index.doc_tokens[i]]
             if matched:
-                reasons.append("تطابق مع «" + " ".join(matched[:2]) + "»")
+                reasons.append("تطابق مع كلمات البحث")
             elif intent.concepts:
                 reasons.append("قريبة من اهتمامك")
         if event.category in intent.category_hints:

@@ -148,7 +148,7 @@ export default function Events() {
 
       {active.isError ? (
         <ErrorBox onRetry={() => active.refetch()} />
-      ) : view === "map" ? (
+      ) : view === "map" && items.length > 0 ? (
         <div className="map-layout"><Suspense fallback={<div className="map skel" />}><MapView events={items.map((i) => i.event)} user={coords} selectedId={selectedId} onSelect={setSelectedId} /></Suspense>
           <div className="map-event-list" aria-label="فعاليات الخريطة">{items.map(({event})=><button key={event.id} type="button" aria-pressed={selectedId===event.id} className={selectedId===event.id?'is-on':''} onClick={()=>setSelectedId(event.id)}>{event.title}<small>{event.venue}</small></button>)}</div>
         </div>
@@ -157,6 +157,9 @@ export default function Events() {
       ) : items.length === 0 ? (
         <Empty title={q ? `ما لقينا شي يطابق «${q}»` : "ما فيه فعاليات بهذه الفلاتر"}>
           <p>{q ? "جرّب كلمات أبسط، أو تصفّح كل الفعاليات. بحثك يوصل للمنظّمين كفرصة لفعاليات جديدة." : "جرّب تخفيف الفلاتر."}</p>
+          {/(?:^|\s)(?:ال)?ورش(?:ة|ه|ات)?(?:\s|$)/u.test(q) && (
+            <button type="button" className="btn btn-soft" onClick={() => set({ q: "", category: "ورش", district: "", price: "", when: "", booking: "" })}>تصفّح ورش أخرى</button>
+          )}
           <button type="button" className="btn btn-soft" onClick={() => set({ q: "", category: "", district: "", price: "", when: "", booking: "" })}>تصفّح الكل</button>
         </Empty>
       ) : (

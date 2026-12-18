@@ -1,8 +1,6 @@
-import pytest
-
 from app import arabic, intent
 from app.search import SearchEngine
-from tests.fixtures import NOW, catalogue
+from tests.fixtures import NOW, catalogue, ev
 
 
 def top_ids(query, location=None, limit=5):
@@ -89,3 +87,21 @@ def test_category_name_matches_but_secondary_words_do_not_leak():
     # but naming the category itself works
     _, _, _, sport = engine.search("رياضة", NOW, None, 10)
     assert {e.id for _, e, _ in sport} == {6, 7}
+
+
+def test_workshop_format_alone_cannot_match_a_missing_subject():
+    assert arabic.tokens("ورشة") == arabic.tokens("الورشة") == ["ورش"]
+    assert top_ids("ورشة فخار")[0] == []
+    assert top_ids("ورشه خزف بكرة")[0] == []
+    assert top_ids("ورشة زراعة")[0] == [9]
+    assert {8, 9} <= set(top_ids("ورش")[0])
+
+
+def test_workshop_subject_accepts_synonyms_without_leaking_stems():
+    pottery = ev(99, "ورشة الخزف", "ورش", day=2, hour=16, event_type="ورشة")
+    engine = SearchEngine([*catalogue(), pottery])
+    for query in ["ورشة فخار", "ورشة خزف", "الورشة سيراميك"]:
+        _, relaxed, _, results = engine.search(query, NOW, None, 10)
+        assert not relaxed
+        assert [event.id for _, event, _ in results] == [99]
+        assert "رشه" not in " ".join(results[0][2])

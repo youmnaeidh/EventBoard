@@ -50,6 +50,9 @@ STOPWORDS = {normalize(w) for w in _RAW_STOPWORDS}
 def stem(token: str) -> str:
     if not token or not _is_arabic(token):
         return token
+    # The initial waw belongs to the word in ورشة and ورشات.
+    if token in {"ورشه", "ورشات"}:
+        return "ورش"
     for prefix in _PREFIXES:
         if token.startswith(prefix) and len(token) - len(prefix) >= 3:
             token = token[len(prefix):]
